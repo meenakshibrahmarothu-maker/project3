@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PokéAPI — Fiori HTML App</title>
+
+<!-- SAPUI5 bootstrap (Fiori 3 theme) -->
+<script
+  id="sap-ui-bootstrap"
+  src="https://sapui5.hana.ondemand.com/resources/sap-ui-core.js"
+  data-sap-ui-theme="sap_fiori_3"
+  data-sap-ui-libs="sap.m"
+  data-sap-ui-async="true">
+</script>
+
+<style>
+  html,body{height:100%;margin:0;font-family:"72","72full",Arial,sans-serif;background:#f3f5f7}
+  .appShell{max-width:1100px;margin:24px auto;padding:18px;background:#fff;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+  .headerTitle{color:#0a6ed1;font-size:1.3rem;font-weight:600;margin-bottom:10px}
+  .controls{margin-bottom:14px}
+  .card{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,0.06);padding:12px;margin-bottom:12px}
+  .pokeImage{width:72px;height:72px;object-fit:contain}
+  .typeBadge{display:inline-block;padding:4px 8px;border-radius:12px;margin-right:6px;font-size:0.82rem;color:#fff}
+  .type-normal{background:#A8A77A} .type-fire{background:#EE8130} .type-water{background:#6390F0}
+  .type-electric{background:#F7D02C;color:#111} .type-grass{background:#7AC74C} .type-ice{background:#96D9D6;color:#111}
+  .type-fighting{background:#C22E28} .type-poison{background:#A33EA1} .type-ground{background:#E2BF65;color:#111}
+  .type-flying{background:#A98FF3} .type-psychic{background:#F95587} .type-bug{background:#A6B91A;color:#111}
+  .type-rock{background:#B6A136} .type-ghost{background:#735797} .type-dragon{background:#6F35FC}
+  .type-dark{background:#705746} .type-steel{background:#B7B7CE;color:#111} .type-fairy{background:#D685AD;color:#111}
+  .centerNote{color:#666;font-size:0.9rem;margin-top:6px}
+  .sapMTitle { font-weight:600; font-size:1.05rem }
+</style>
+</head>
+<body>
+<div id="content"></div>
+
+<script>
+sap.ui.getCore().attachInit(function () {
+
+  // Config
+  const POKEAPI_LIST = "https://pokeapi.co/api/v2/pokemon?limit=20";
+  const POKEAPI_BASE = "https://pokeapi.co/api/v2/pokemon/";
+  const STORAGE_KEY = "fiori.pokemon.list";
+
+  // in-memory list (will be loaded from localStorage or fetched)
+  const pokeList = [];
+
+  // helper
+  function capitalize(s){ return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
+
+  // fetch list of first 20 and expand details
+  async function loadInitial() {
+    // try load from localStorage first
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length) {
+          parsed.forEach(p => pokeList.push(p));
+          renderList();
+          return;
+        }
+      } catch(e){ /* fallthrough to fetch */ }
+    }
+
+    try {
+      const res = await fetch(POKEAPI_LIST);
+      if (!res.ok) throw new Error("Failed to load list");
+      const data = await res.json();
+      const results = data.results || [];
+      // fetch details in parallel
+      const details = await Promise.all(results.map(r => fetch(r.url).then(resp => resp.json())));
+      details.forEach(d => {
+        pokeList.push({
+          id: d.id,
+          name: capitalize(d.name),
+          sprite: d.sprites && (d.sprites.other?.["official-artwork"]?.front_default || d.sprites.front_default) || "",
+          types: (d.types || []).map(t=> t.type.name)
+        });
+      });
+      saveLocal();
+      renderList();
+    } catch (err) {
+      sap.m.MessageToast.show(err.message || "Error loading Pokémon");
+    }
+  }
+
+  // save to localStorage
+  function saveLocal(){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pokeList)); } catch(e) {}
+  }
+
+  // fetch single pokemon by name (used for create/update)
+  async function fetchPokemon(name) {
+    const nm = encodeURIComponent(name.toLowerCase());
+    const res = await fetch(POKEAPI_BASE + nm);
+    if (!res.ok) throw new Error("Pokémon not found: " + name);
+    const d = await res.json();
+    return {
+      id: d.id,
+      name: capitalize(d.name),
+      sprite: d.sprites && (d.sprites.other?.["official-artwork"]?.front_default || d.sprites.front_default) || "",
+      types: (d.types || []).map(t => t.type.name)
+    };
+  }
+
+  // render list into the UI (sap.m controls)
+  function renderList(){
+    const container = sap.ui.getCore().byId("pokeContainer");
+    if (!container) return;
+    container.destroyItems();
+    pokeList.forEach((p, idx) => {
+      const img = new sap.m.Image({ src: p.sprite || "", width:"72px", height:"72px", decorative:false });
+      const nameText = new sap.m.Text({ text: p.name, wrapping:false }).addStyleClass("sapMTitle");
+      const idText = new sap.m.Text({ text: "ID: " + (p.id || "-"), wrapping:false }).addStyleClass("sapUiSmallMarginTopBottom");
+      // types as small Texts wrapped in VBox with CSS class for colors
+      const typeControls = (p.types || []).map(t => {
+        const tBox = new sap.m.VBox({ items: [ new sap.m.Text({ text: capitalize(t) }) ] });
+        tBox.addStyleClass("typeBadge");
+        tBox.addStyleClass("type-" + t.toLowerCase());
+        return tBox;
+      });
+
+      const updateBtn = new sap.m.Button({
+        text:"Update",
+        type:"Emphasized",
+        press: async function(){
+          const newName = prompt("Enter Pokémon name to replace " + p.name, p.name);
+          if (!newName) return;
+          try {
+            sap.m.MessageToast.show("Updating...");
+            const newP = await fetchPokemon(newName);
+            pokeList[idx] = newP;
+            saveLocal();
+            renderList();
+            sap.m.MessageToast.show("Updated to " + newP.name);
+          } catch (e) {
+            sap.m.MessageToast.show(e.message || "Update failed");
+          }
+        }
+      });
+
+      const deleteBtn = new sap.m.Button({
+        text:"Delete",
+        type:"Reject",
+        press: function(){
+          if (confirm("Delete " + p.name + " from list?")) {
+            pokeList.splice(idx, 1);
+            saveLocal();
+            renderList();
+          }
+        }
+      });
+
+      const left = new sap.m.VBox({ items:[ img ] });
+      const middle = new sap.m.VBox({ items:[ nameText, idText, new sap.m.HBox({ items: typeControls, renderType:"Bare" }) ], width:"55%" });
+      const right = new sap.m.VBox({ items:[ updateBtn, deleteBtn ], justifyContent:"Center" });
+
+      const row = new sap.m.HBox({ items:[ left, middle, right ], alignItems:"Center", justifyContent:"SpaceBetween" }).addStyleClass("card");
+      container.addItem(row);
+    });
+  }
+
+  // Build the main shell (Fiori controls)
+  const appShell = new sap.m.VBox({
+    renderType: "Bare",
+    items: [
+      new sap.m.VBox({
+        renderType: "Bare",
+        items: [
+          new sap.m.Text({ text: "PokéAPI Viewer", design: "H3" }).addStyleClass("headerTitle"),
+          new sap.m.HBox({
+            class: "controls",
+            items: [
+              new sap.m.Input("inputName", { placeholder: "Enter Pokémon name (e.g., pikachu)", width: "320px" }),
+              new sap.m.Button({
+                text: "Create",
+                type: "Accept",
+                press: async function(){
+                  const name = sap.ui.getCore().byId("inputName").getValue().trim();
+                  if (!name) { sap.m.MessageToast.show("Enter a Pokémon name"); return; }
+                  try {
+                    sap.m.MessageToast.show("Fetching...");
+                    const p = await fetchPokemon(name);
+                    // duplicate check
+                    const exists = pokeList.some(x => x.name.toLowerCase() === p.name.toLowerCase());
+                    if (exists) {
+                      if (!confirm(p.name + " already exists. Add duplicate?")) return;
+                    }
+                    pokeList.unshift(p);
+                    saveLocal();
+                    sap.ui.getCore().byId("inputName").setValue("");
+                    renderList();
+                    sap.m.MessageToast.show("Added " + p.name);
+                  } catch (e) {
+                    sap.m.MessageToast.show(e.message || "Create failed");
+                  }
+                }
+              }),
+              new sap.m.Button({
+                text: "Refresh All",
+                press: async function(){
+                  sap.m.MessageToast.show("Refreshing...");
+                  for (let i=0;i<pokeList.length;i++){
+                    try {
+                      const updated = await fetchPokemon(pokeList[i].name);
+                      pokeList[i] = updated;
+                    } catch(e) { /* ignore single failure */ }
+                  }
+                  saveLocal();
+                  renderList();
+                  sap.m.MessageToast.show("Refreshed");
+                }
+              })
+            ],
+            alignItems: "Center",
+            justifyContent: "Start"
+          }),
+          new sap.m.Text({ text: "Create / Update call the public PokeAPI; CRUD operates locally in this app (read-only API)." }).addStyleClass("centerNote")
+        ]
+      }),
+      new sap.m.VBox("pokeContainer", { renderType: "Bare" })
+    ]
+  }).placeAt("content");
+
+  // initial load
+  loadInitial();
+
+});
+</script>
+</body>
+</html>

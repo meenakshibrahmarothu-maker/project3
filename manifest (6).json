@@ -1,0 +1,45 @@
+{
+  "_version": "1.12.0",
+  "sap.app": {
+    "id": "project3",
+    "type": "application",
+    "i18n": "i18n/i18n.properties",
+    "title": "Pokémon API",
+    "description": "An SAP Fiori application.",
+    "applicationVersion": { "version": "1.0.0" }
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "supportedThemes": ["sap_fiori_3"],
+    "deviceTypes": { "desktop": true, "tablet": true, "phone": true }
+  },
+  "sap.ui5": {
+    "rootView": {
+      "viewName": "project3.view.Main",
+      "type": "XML",
+      "id": "app"
+    },
+    "dependencies": {
+      "minUI5Version": "1.140.0",
+      "libs": { "sap.m": {}, "sap.ui.core": {}, "sap.ui.layout": {} }
+    },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": { "bundleName": "project3.i18n.i18n" }
+      },
+      "pokemons": {
+        "type": "sap.ui.model.json.JSONModel",
+        "settings": {}
+      }
+    }
+  },
+  "sap.flp": {
+    "sap.flp": {
+      "semanticObject": "Pokemon",
+      "action": "display",
+      "title": "Pokémon Viewer",
+      "subtitle": "Browse Pokémon names, types, and images (source: PokeAPI)"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+<mvc:View controllerName="project3.controller.Main" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
+  <App>
+    <Page title="{i18n>appTitle}">
+      <content>
+        <VBox class="sapUiContentPadding" renderType="Bare" width="100%">
+          <HBox justifyContent="Start" alignItems="Center" class="sapUiSmallMarginBottom">
+            <Input id="inputName" placeholder="{i18n>enterPokemon}" width="320px"/>
+            <Button text="{i18n>create}" type="Accept" press=".onCreate" />
+            <Button text="{i18n>refreshAll}" press=".onRefreshAll" />
+          </HBox>
+
+          <List id="pokeList" items="{/pokemons}" inset="false">
+            <customData>
+              <core:CustomData key="info" value="pokemonList" xmlns:core="sap.ui.core"/>
+            </customData>
+            <items>
+              <CustomListItem>
+                <HBox class="card" alignItems="Center" justifyContent="SpaceBetween">
+                  <HBox alignItems="Center" width="60%">
+                    <Image src="{sprite}" width="72px" height="72px" decorative="false" />
+                    <VBox class="sapUiSmallMarginBegin">
+                      <Text text="{name}" wrapping="false" class="sapMTitle"/>
+                      <HBox>
+                        <items>
+                          <!-- types bound as a JSON array; use a formatter for class name -->
+                          <HBox items="{types}">
+                            <items>
+                              <Text text="{path: '.', formatter: 'project3.util.Format.typeLabel'}" />
+                            </items>
+                          </HBox>
+                        </items>
+                      </HBox>
+                    </VBox>
+                  </HBox>
+
+                  <HBox alignItems="Center" justifyContent="End" width="35%">
+                    <Button text="{i18n>update}" type="Emphasized" press=".onUpdate" />
+                    <Button text="{i18n>delete}" type="Reject" press=".onDelete" />
+                  </HBox>
+                </HBox>
+              </CustomListItem>
+            </items>
+          </List>
+        </VBox>
+      </content>
+    </Page>
+  </App>
+</mvc:View>
